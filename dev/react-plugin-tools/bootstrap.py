@@ -33,6 +33,8 @@ import shutil
 import sys
 from pathlib import Path
 
+AI_AGENT_RULES_DIR = "ai-agent-rules"
+
 
 def get_template_dir() -> Path:
     """Get the template directory path."""
@@ -66,11 +68,30 @@ def remove_apache_license_header(content: str, file_extension: str) -> str:
     return content
 
 
-def copy_template_files(template_dir: Path, project_path: Path, project_name: str) -> None:
+def should_include_ai_agent_rules(args) -> bool:
+    """Return whether the generated project should include AI agent rules."""
+    if getattr(args, "include_ai_agent_rules", False):
+        return True
+    if getattr(args, "no_ai_agent_rules", False):
+        return False
+    if sys.stdin.isatty():
+        answer = input("Include AI agent coding rules? [y/N]: ").strip().lower()
+        return answer in {"y", "yes"}
+    return False
+
+
+def copy_template_files(
+    template_dir: Path, project_path: Path, project_name: str, include_ai_agent_rules: bool = False
+) -> None:
+    if include_ai_agent_rules and not (template_dir / AI_AGENT_RULES_DIR).is_dir():
+        raise FileNotFoundError(f"AI agent rules directory not found at {template_dir / AI_AGENT_RULES_DIR}")
+
     for item in template_dir.rglob("*"):
         if item.is_file():
             # Calculate relative path from template root
             rel_path = item.relative_to(template_dir)
+            if rel_path.parts[0] == AI_AGENT_RULES_DIR and not include_ai_agent_rules:
+                continue
             target_path = project_path / rel_path
 
             target_path.parent.mkdir(parents=True, exist_ok=True)
@@ -105,22 +126,27 @@ def bootstrap_react_plugin(args) -> None:
         print("Error: Project name should only contain letters, numbers, hyphens, and underscores")
         sys.exit(1)
 
+    include_ai_agent_rules = should_include_ai_agent_rules(args)
+
     print(f"Creating React plugin project: {project_name}")
     print(f"Target directory: {project_path}")
     print(f"Template directory: {template_dir}")
+    print(f"Include AI agent rules: {'yes' if include_ai_agent_rules else 'no'}")
 
     project_path.mkdir(parents=True, exist_ok=True)
 
     try:
         # Copy template files
         print("Copying template files...")
-        copy_template_files(template_dir, project_path, project_name)
+        copy_template_files(template_dir, project_path, project_name, include_ai_agent_rules)
 
         print(f"\n✅ Successfully created {project_name}!")
         print("\nNext steps:")
         print(f"  cd {target_dir}")
         print("  pnpm install")
         print("  pnpm dev")
+        if include_ai_agent_rules:
+            print(f"  Review {AI_AGENT_RULES_DIR}/README.md before adapting the rules for your AI assistant")
         print("\nHappy coding! 🚀")
 
     except Exception as e:
@@ -161,6 +187,18 @@ files, dependencies, and structure needed for Airflow plugin development.
         "-v",
         action="store_true",
         help="Enable verbose output",
+    )
+
+    ai_rules_group = parser.add_mutually_exclusive_group()
+    ai_rules_group.add_argument(
+        "--include-ai-agent-rules",
+        action="store_true",
+        help="Copy the optional AI agent coding rules into the generated project",
+    )
+    ai_rules_group.add_argument(
+        "--no-ai-agent-rules",
+        action="store_true",
+        help="Skip the optional AI agent coding rules without prompting",
     )
 
     args = parser.parse_args()

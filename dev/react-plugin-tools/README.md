@@ -52,8 +52,14 @@ These tools help you create React plugin projects that:
 
 ```bash
 # From the dev/react-plugin-tools directory
-python bootstrap.py my-awesome-plugin
+uv run bootstrap.py my-awesome-plugin
 
 # Or specify a custom directory
-python bootstrap.py my-awesome-plugin --dir /path/to/my-projects/my-awesome-plugin
+uv run bootstrap.py my-awesome-plugin --dir /path/to/my-projects/my-awesome-plugin
+
+# Include optional AI agent rules without an interactive prompt
+uv run bootstrap.py my-awesome-plugin --include-ai-agent-rules
 ```
+
+When run in an interactive terminal, `bootstrap.py` asks whether to include the optional `ai-agent-rules/`
+directory. Use `--no-ai-agent-rules` to skip that prompt in scripted runs.
